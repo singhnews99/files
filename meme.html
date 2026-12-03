@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hindi Meme + Voice Generator</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #0f172a;
+      color: #f8fafc;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+    .card {
+      width: 100%;
+      max-width: 540px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+    }
+    h1 { margin: 0 0 14px; font-size: 20px; }
+    canvas {
+      width: 100%;
+      border-radius: 14px;
+      background: #ffffff;
+      display: block;
+      margin-bottom: 14px;
+    }
+    label { display: block; font-size: 13px; color: #cbd5e1; margin: 10px 0 6px; }
+    textarea, select, input[type="range"] {
+      width: 100%;
+      border-radius: 10px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 10px;
+      font-size: 14px;
+    }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    button, a.dl {
+      flex: 1;
+      min-width: 140px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: none;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      text-align: center;
+      text-decoration: none;
+    }
+    .primary { background: #f97316; color: #fff; }
+    .secondary { background: #334155; color: #f8fafc; }
+    .success { background: #16a34a; color: #fff; display: none; }
+    .hint { font-size: 12px; color: #94a3b8; margin-top: 10px; line-height: 1.45; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Hindi Meme + Voice Maker</h1>
+
+    <canvas id="stage" width="600" height="600"></canvas>
+
+    <label for="preset">Quick Hindi Meme Dialogues</label>
+    <select id="preset">
+      <option value="तो मैं क्या करूँ? जॉब छोड़ दूँ?">तो मैं क्या करूँ? जॉब छोड़ दूँ?</option>
+      <option value="अच्छा... और कुछ? चाय भी मंगवा दूँ?">अच्छा... और कुछ? चाय भी मंगवा दूँ?</option>
+      <option value="वाह भाई वाह, क्या लॉजिक लगाया है!">वाह भाई वाह, क्या लॉजिक लगाया है!</option>
+      <option value="मैं तो बस यहाँ तमाशा देखने आया हूँ">मैं तो बस यहाँ तमाशा देखने आया हूँ</option>
+    </select>
+
+    <label for="caption">Meme Caption (Hindi / Hinglish)</label>
+    <textarea id="caption" rows="2">तो मैं क्या करूँ? जॉब छोड़ दूँ?</textarea>
+
+    <div class="row">
+      <div>
+        <label for="rate">Voice Speed</label>
+        <input id="rate" type="range" min="0.7" max="1.4" step="0.05" value="1" />
+      </div>
+      <div>
+        <label for="pitch">Voice Pitch</label>
+        <input id="pitch" type="range" min="0.7" max="1.4" step="0.05" value="1" />
+      </div>
+    </div>
+
+    <div class="btns">
+      <button class="secondary" id="speakBtn" type="button">Hindi Voice Suno</button>
+      <button class="primary" id="recordBtn" type="button">Video Banakar Download Karo</button>
+      <a class="dl success" id="downloadLink" download="hindi-meme.webm">Download Video</a>
+    </div>
+
+    <p class="hint">
+      Note: Chrome/Edge mein sabse behtar kaam karta hai. Agar image local file hai toh local server (jaise VS Code Live Server) se kholein taaki canvas export mein CORS error na aaye.
+    </p>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('stage');
+    const ctx = canvas.getContext('2d');
+    const captionEl = document.getElementById('caption');
+    const presetEl = document.getElementById('preset');
+    const rateEl = document.getElementById('rate');
+    const pitchEl = document.getElementById('pitch');
+    const speakBtn = document.getElementById('speakBtn');
+    const recordBtn = document.getElementById('recordBtn');
+    const downloadLink = document.getElementById('downloadLink');
+
+    // Apni image/GIF ka path yahan rakhein (same folder mein ho toh naam likhein)
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.src = '1000182250.gif';
+
+    function wrapText(text, maxWidth) {
+      const words = text.trim().split(/\s+/);
+      const lines = [];
+      let line = '';
+      for (const w of words) {
+        const test = line ? line + ' ' + w : w;
+        if (ctx.measureText(test).width > maxWidth && line) {
+          lines.push(line);
+          line = w;
+        } else {
+          line = test;
+        }
+      }
+      if (line) lines.push(line);
+      return lines;
+    }
+
+    function drawFrame() {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      if (img.complete && img.naturalWidth > 0) {
+        const scale = Math.min(440 / img.naturalWidth, 400 / img.naturalHeight);
+        const w = img.naturalWidth * scale;
+        const h = img.naturalHeight * scale;
+        const x = (canvas.width - w) / 2;
+        const y = 30;
+        ctx.drawImage(img, x, y, w, h);
+      }
+
+      const text = captionEl.value.trim();
+      if (text) {
+        ctx.font = 'bold 34px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const lines = wrapText(text, canvas.width - 56);
+        const startY = canvas.height - 95 - (lines.length - 1) * 20;
+
+        lines.forEach((line, idx) => {
+          const y = startY + idx * 42;
+          ctx.lineWidth = 8;
+          ctx.strokeStyle = '#0f172a';
+          ctx.strokeText(line, canvas.width / 2, y);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(line, canvas.width / 2, y);
+        });
+      }
+    }
+
+    function pickHindiVoice() {
+      const voices = speechSynthesis.getVoices();
+      return (
+        voices.find((v) => v.lang.toLowerCase().startsWith('hi')) ||
+        voices.find((v) => v.name.toLowerCase().includes('hindi')) ||
+        null
+      );
+    }
+
+    function speakHindi(onEnd) {
+      speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(captionEl.value.trim() || 'नमस्ते');
+      utter.lang = 'hi-IN';
+      utter.rate = parseFloat(rateEl.value) || 1;
+      utter.pitch = parseFloat(pitchEl.value) || 1;
+      const hiVoice = pickHindiVoice();
+      if (hiVoice) utter.voice = hiVoice;
+      if (onEnd) utter.onend = onEnd;
+      speechSynthesis.speak(utter);
+    }
+
+    presetEl.addEventListener('change', () => {
+      captionEl.value = presetEl.value;
+      drawFrame();
+    });
+
+    captionEl.addEventListener('input', drawFrame);
+    img.addEventListener('load', drawFrame);
+    setInterval(drawFrame, 120);
+
+    speakBtn.addEventListener('click', () => speakHindi());
+
+    recordBtn.addEventListener('click', () => {
+      const stream = canvas.captureStream(30);
+      const chunks = [];
+      let recorder;
+
+      try {
+        recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+      } catch {
+        recorder = new MediaRecorder(stream);
+      }
+
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) chunks.push(e.data);
+      };
+
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: 'video/webm' });
+        const url = URL.createObjectURL(blob);
+        downloadLink.href = url;
+        downloadLink.style.display = 'inline-block';
+        recordBtn.textContent = 'Video Banakar Download Karo';
+        recordBtn.disabled = false;
+      };
+
+      recordBtn.disabled = true;
+      recordBtn.textContent = 'Recording chal rahi hai...';
+      downloadLink.style.display = 'none';
+      recorder.start();
+
+      speakHindi(() => {
+        setTimeout(() => {
+          if (recorder.state !== 'inactive') recorder.stop();
+        }, 700);
+      });
+
+      setTimeout(() => {
+        if (recorder.state !== 'inactive') recorder.stop();
+      }, 6000);
+    });
+
+    drawFrame();
+  </script>
+</body>
+</html>
